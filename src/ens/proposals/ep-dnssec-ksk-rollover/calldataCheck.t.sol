@@ -52,7 +52,7 @@ interface ITLDToken {
 }
 
 /// forge-config: default.evm_version = "osaka"
-contract Proposal_ENS_EP_DNSSEC_KSK_Rollover_Draft_Test is ENS_Governance, SafeHelper {
+contract Proposal_ENS_EP_DNSSEC_KSK_Rollover_Test is ENS_Governance, SafeHelper {
     IENSRoot constant root = IENSRoot(ENSConstants.ENS_ROOT);
     IENSRegistryWithFallback constant registry = IENSRegistryWithFallback(ENSConstants.ENS_REGISTRY);
     IPublicSuffixList constant suffixes = IPublicSuffixList(0x823BDa9cA8c47d072376eCD595530c8fb2fAa3ED);
@@ -101,6 +101,8 @@ contract Proposal_ENS_EP_DNSSEC_KSK_Rollover_Draft_Test is ENS_Governance, SafeH
     address constant TAYTEMS_ADDR = 0x8e8Db5CcEF88cca9d624701Db544989C996E3216;
     string constant UNOWNED_LABEL = "notarealtldzz";
     uint256 constant SLICES = 8;
+    uint256 constant expectedProposalId =
+        102_159_974_747_689_246_488_319_732_826_147_658_361_309_044_215_736_607_280_907_516_374_293_645_377_534;
 
     string proofs;
     string suffixList;
@@ -115,7 +117,7 @@ contract Proposal_ENS_EP_DNSSEC_KSK_Rollover_Draft_Test is ENS_Governance, SafeH
     }
 
     function _selectFork() public override {
-        vm.createSelectFork({ blockNumber: 26_442_227, urlOrAlias: "mainnet" });
+        vm.createSelectFork({ blockNumber: 26_528_326, urlOrAlias: "mainnet" });
     }
 
     function _proposer() public pure override returns (address) {
@@ -123,6 +125,7 @@ contract Proposal_ENS_EP_DNSSEC_KSK_Rollover_Draft_Test is ENS_Governance, SafeH
     }
 
     function _beforeProposal() public override {
+        assertEq(proposalId, expectedProposalId);
         assertEq(root.owner(), address(timelock));
         assertTrue(root.controllers(address(currentRegistrar)));
         assertTrue(root.controllers(address(registrar2021)));
@@ -212,7 +215,7 @@ contract Proposal_ENS_EP_DNSSEC_KSK_Rollover_Draft_Test is ENS_Governance, SafeH
     }
 
     function _isProposalSubmitted() public pure override returns (bool) {
-        return false;
+        return true;
     }
 
     function test_suffixList0() public {

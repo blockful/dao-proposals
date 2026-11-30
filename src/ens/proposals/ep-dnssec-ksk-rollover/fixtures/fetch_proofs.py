@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Usage: python3 -I fixtures/fetch_proofs.py <RPC_URL> > fixtures/proofs.json"""
+"""Usage: python3 -I fixtures/fetch_proofs.py <RPC_URL> [BLOCK] > fixtures/proofs.json"""
 
 import json
 import subprocess
@@ -46,7 +46,8 @@ def gateway_proof(name):
 
 
 def main():
-    block = json.loads(subprocess.check_output(["cast", "block", "latest", "--json", "--rpc-url", sys.argv[1]], text=True))
+    at = sys.argv[2] if len(sys.argv) > 2 else "latest"
+    block = json.loads(subprocess.check_output(["cast", "block", at, "--json", "--rpc-url", sys.argv[1]], text=True))
     out = {"forkBlock": int(block["number"], 16), "forkTimestamp": int(block["timestamp"], 16), "proofs": {}}
     for key, name in NAMES.items():
         proof = gateway_proof(name)

@@ -1,5 +1,7 @@
 # [Executable] Upgrade DNSSEC oracle and registrar for the 2026 root KSK rollover
 
+https://discuss.ens.domains/t/executable-upgrade-dnssec-oracle-and-registrar-fro-the-2026-root-ksk-rollover/22497
+
 # \[Executable] Upgrade DNSSEC oracle and registrar for the 2026 root KSK rollover
 
 | **Status**            | Draft                                                                                                                      |
