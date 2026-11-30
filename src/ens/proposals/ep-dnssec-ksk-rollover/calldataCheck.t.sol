@@ -52,7 +52,7 @@ interface ITLDToken {
 }
 
 /// forge-config: default.evm_version = "osaka"
-contract Proposal_ENS_EP_DNSSEC_KSK_Rollover_Draft_Test is ENS_Governance, SafeHelper {
+contract Proposal_ENS_EP_DNSSEC_KSK_Rollover_Test is ENS_Governance, SafeHelper {
     IENSRoot constant root = IENSRoot(ENSConstants.ENS_ROOT);
     IENSRegistryWithFallback constant registry = IENSRegistryWithFallback(ENSConstants.ENS_REGISTRY);
     IPublicSuffixList constant suffixes = IPublicSuffixList(0x823BDa9cA8c47d072376eCD595530c8fb2fAa3ED);
@@ -92,8 +92,6 @@ contract Proposal_ENS_EP_DNSSEC_KSK_Rollover_Draft_Test is ENS_Governance, SafeH
     uint32 constant ANCHOR_TTL = 3600;
     uint8 constant ALG_RSASHA256 = 8;
     uint8 constant DIGEST_SHA256 = 2;
-    uint16 constant KSK_2010_TAG = 19_036;
-    bytes32 constant KSK_2010_DIGEST = 0x49AAC11D7B6F6446702E54A1607371607A1A41855200FD2CE1CDDE32F24E8FB5;
     uint16 constant KSK_2017_TAG = 20_326;
     bytes32 constant KSK_2017_DIGEST = 0xE06D44B80B8F1D39A95C0B0D7C65D08458E880409BBC683457104237C7F8EC8D;
     uint16 constant KSK_2024_TAG = 38_696;
@@ -103,6 +101,8 @@ contract Proposal_ENS_EP_DNSSEC_KSK_Rollover_Draft_Test is ENS_Governance, SafeH
     address constant TAYTEMS_ADDR = 0x8e8Db5CcEF88cca9d624701Db544989C996E3216;
     string constant UNOWNED_LABEL = "notarealtldzz";
     uint256 constant SLICES = 8;
+    uint256 constant expectedProposalId =
+        102_159_974_747_689_246_488_319_732_826_147_658_361_309_044_215_736_607_280_907_516_374_293_645_377_534;
 
     string proofs;
     string suffixList;
@@ -117,7 +117,7 @@ contract Proposal_ENS_EP_DNSSEC_KSK_Rollover_Draft_Test is ENS_Governance, SafeH
     }
 
     function _selectFork() public override {
-        vm.createSelectFork({ blockNumber: 26_442_227, urlOrAlias: "mainnet" });
+        vm.createSelectFork({ blockNumber: 26_528_326, urlOrAlias: "mainnet" });
     }
 
     function _proposer() public pure override returns (address) {
@@ -125,9 +125,11 @@ contract Proposal_ENS_EP_DNSSEC_KSK_Rollover_Draft_Test is ENS_Governance, SafeH
     }
 
     function _beforeProposal() public override {
+        assertEq(proposalId, expectedProposalId);
         assertEq(root.owner(), address(timelock));
         assertTrue(root.controllers(address(currentRegistrar)));
         assertTrue(root.controllers(address(registrar2021)));
+        assertTrue(root.controllers(address(tldToken)));
         assertFalse(root.controllers(address(newRegistrar)));
         _assertTld("xyz", address(currentRegistrar), address(currentResolver));
 
@@ -146,10 +148,10 @@ contract Proposal_ENS_EP_DNSSEC_KSK_Rollover_Draft_Test is ENS_Governance, SafeH
         override
         returns (address[] memory, uint256[] memory, string[] memory, bytes[] memory, string memory)
     {
-        targets = new address[](4);
-        values = new uint256[](4);
-        calldatas = new bytes[](4);
-        signatures = new string[](4);
+        targets = new address[](6);
+        values = new uint256[](6);
+        calldatas = new bytes[](6);
+        signatures = new string[](6);
 
         targets[0] = address(root);
         calldatas[0] = abi.encodeCall(IENSRoot.setController, (address(currentRegistrar), false));
@@ -169,6 +171,12 @@ contract Proposal_ENS_EP_DNSSEC_KSK_Rollover_Draft_Test is ENS_Governance, SafeH
             address(timelock)
         );
 
+        targets[4] = address(root);
+        calldatas[4] = abi.encodeCall(IENSRoot.setController, (address(registrar2021), false));
+
+        targets[5] = address(root);
+        calldatas[5] = abi.encodeCall(IENSRoot.setController, (address(tldToken), false));
+
         description = getDescriptionFromMarkdown();
         return (targets, values, signatures, calldatas, description);
     }
@@ -183,14 +191,19 @@ contract Proposal_ENS_EP_DNSSEC_KSK_Rollover_Draft_Test is ENS_Governance, SafeH
         vm.expectRevert(bytes(""));
         root.setSubnodeOwner(labelhash(UNOWNED_LABEL), address(currentRegistrar));
 
+        assertFalse(root.controllers(address(registrar2021)));
         vm.prank(makeAddr("anyone"));
+        vm.expectRevert(bytes(""));
         registrar2021.claim(_dnsName(string.concat("x.", UNOWNED_LABEL)), "");
-        assertEq(registry.owner(namehash(bytes(UNOWNED_LABEL))), address(registrar2021));
-        assertEq(registry.owner(namehash(bytes(string.concat("x.", UNOWNED_LABEL)))), address(0));
-        assertEq(
-            IDNSSEC(registrar2021.oracle()).anchors(),
-            bytes.concat(_rootAnchor(KSK_2010_TAG, KSK_2010_DIGEST), _rootAnchor(KSK_2017_TAG, KSK_2017_DIGEST))
-        );
+
+        assertFalse(root.controllers(address(tldToken)));
+        assertEq(tldToken.owner(), LEGACY_MULTISIG);
+        vm.startPrank(LEGACY_MULTISIG);
+        tldToken.mintTLD("reverse", LEGACY_MULTISIG, "");
+        vm.expectRevert(bytes(""));
+        tldToken.claim(_labelId("reverse"), LEGACY_MULTISIG);
+        vm.stopPrank();
+        assertEq(registry.owner(namehash("reverse")), address(timelock));
 
         _assertV1Migration();
         _assertV2Sync();
@@ -202,7 +215,7 @@ contract Proposal_ENS_EP_DNSSEC_KSK_Rollover_Draft_Test is ENS_Governance, SafeH
     }
 
     function _isProposalSubmitted() public pure override returns (bool) {
-        return false;
+        return true;
     }
 
     function test_suffixList0() public {
@@ -237,44 +250,32 @@ contract Proposal_ENS_EP_DNSSEC_KSK_Rollover_Draft_Test is ENS_Governance, SafeH
         _assertSuffixList(7);
     }
 
-    function test_revokingRegistrar2021() public {
+    function test_ethAndReverseCannotBeSynced() public {
         _executeAsTimelock();
-        vm.prank(address(timelock));
-        root.setController(address(registrar2021), false);
-        vm.expectRevert(bytes(""));
-        registrar2021.claim(_dnsName(string.concat("x.", UNOWNED_LABEL)), "");
+        string[2] memory labels = ["eth", "reverse"];
+        address anyone = makeAddr("anyone");
+        for (uint256 i; i < labels.length; ++i) {
+            bytes memory name = _dnsName(labels[i]);
+            uint256 id = _labelId(labels[i]);
+            assertFalse(suffixes.isPublicSuffix(name));
+            assertEq(rootRegistryV2.getOwner(id), DAO_TOKEN_SAFE);
+            address v2Resolver = rootRegistryV2.getResolver(labels[i]);
+            address v1Owner = registry.owner(namehash(bytes(labels[i])));
+            address v1Resolver = registry.resolver(namehash(bytes(labels[i])));
 
-        _assertV1Migration();
-        _assertV2Sync();
-        _assertThirdPartyTlds();
-        vm.warp(proofTime);
-        _assertClaimAndResolution();
-    }
+            vm.prank(anyone);
+            vm.expectRevert(abi.encodeWithSignature("TLDNotPublic(string)", labels[i]));
+            temporaryRegistrar.syncTLD(labels[i]);
 
-    function test_tldTokenTakeover() public {
-        _executeAsTimelock();
-        assertTrue(root.controllers(address(tldToken)));
-        assertEq(tldToken.owner(), LEGACY_MULTISIG);
-        assertEq(registry.owner(namehash("reverse")), address(timelock));
+            vm.prank(anyone);
+            vm.expectRevert(abi.encodeWithSignature("InvalidPublicSuffix(bytes)", name));
+            newRegistrar.enableNode(name);
 
-        vm.startPrank(LEGACY_MULTISIG);
-        string[2] memory tlds = ["reverse", "xyz"];
-        for (uint256 i; i < tlds.length; ++i) {
-            tldToken.mintTLD(tlds[i], LEGACY_MULTISIG, "");
-            tldToken.claim(_labelId(tlds[i]), LEGACY_MULTISIG);
-            assertEq(registry.owner(namehash(bytes(tlds[i]))), LEGACY_MULTISIG);
+            assertEq(rootRegistryV2.getResolver(labels[i]), v2Resolver);
+            assertEq(rootRegistryV2.getOwner(id), DAO_TOKEN_SAFE);
+            assertEq(registry.owner(namehash(bytes(labels[i]))), v1Owner);
+            assertEq(registry.resolver(namehash(bytes(labels[i]))), v1Resolver);
         }
-        tldToken.mintTLD("eth", LEGACY_MULTISIG, "");
-        vm.expectRevert(bytes("TLDToken: Cannot change .eth"));
-        tldToken.claim(_labelId("eth"), LEGACY_MULTISIG);
-        tldToken.mintTLD("box", LEGACY_MULTISIG, "");
-        vm.stopPrank();
-
-        vm.prank(address(timelock));
-        root.setController(address(tldToken), false);
-        vm.prank(LEGACY_MULTISIG);
-        vm.expectRevert(bytes(""));
-        tldToken.claim(_labelId("box"), LEGACY_MULTISIG);
     }
 
     function _executeAsTimelock() internal {

@@ -1,5 +1,7 @@
 # [Executable] Upgrade DNSSEC oracle and registrar for the 2026 root KSK rollover
 
+https://discuss.ens.domains/t/executable-upgrade-dnssec-oracle-and-registrar-fro-the-2026-root-ksk-rollover/22497
+
 # \[Executable] Upgrade DNSSEC oracle and registrar for the 2026 root KSK rollover
 
 | **Status**            | Draft                                                                                                                      |
@@ -11,7 +13,7 @@
 
 The DNS root zone rolled its key-signing key on 11 October 2026. ENS's DNSSEC oracle was deployed with a fixed set of root trust anchors that doesn't include the new key, so it can no longer verify DNSSEC proofs. That breaks both ways DNS names are used in ENS: importing a name onchain, and gasless DNSSEC resolution.
 
-This proposal switches ENS over to a new DNSSEC oracle, DNS registrar and offchain DNS resolver. The new oracle trusts the new root key, and its anchors can be updated by the DAO in future instead of requiring a redeployment. The new contracts also fix several lower-severity vulnerabilities in the DNSSEC code, described below. Finally, the proposal authorises a small registrar on ENSv2 that points each DNS TLD at a resolver using the new oracle.
+This proposal switches ENS over to a new DNSSEC oracle, DNS registrar and offchain DNS resolver. The new oracle trusts the new root key, and its anchors can be updated by the DAO in future instead of requiring a redeployment. The new contracts also fix several lower-severity vulnerabilities in the DNSSEC code, described below. The proposal also authorises a small registrar on ENSv2 that points each DNS TLD at a resolver using the new oracle, and removes two obsolete controllers from the ENS root: the 2021 DNS registrar and TLDToken.
 
 Existing DNS names in ENS are unaffected, and no user action is needed.
 
@@ -34,7 +36,16 @@ The new contracts fix the following issues. As far as we can tell, none of the f
 3. **The claim record's class and type weren't checked.** `DNSClaimChecker` read the owner address from the final RRset without requiring it to be a TXT record of class IN. It now requires both.
 4. **`OffchainDNSResolver` trusted the resolver named in a DNS record too far.** A name's `ENS1` TXT record names a resolver contract, which `OffchainDNSResolver` then calls. Interface detection now goes through `ERC165Checker`, and the `addr()` lookup used to turn a name in the TXT record into a resolver address is guarded, so a revert from either call, including an `OffchainLookup`, is no longer passed on to the client.
 
-Fixes 1 to 3 were made in [ens-contracts#572](https://github.com/ensdomains/ens-contracts/pull/572), fix 4 in [ens-contracts#580](https://github.com/ensdomains/ens-contracts/pull/580), and the record-hash comparison in fix 1 was added after audit in [ens-contracts#583](https://github.com/ensdomains/ens-contracts/pull/583).
+Fixes 1 to 3 were made in [ens-contracts#572](https://github.com/ensdomains/ens-contracts/pull/572), fix 4 in [ens-contracts#580](https://github.com/ensdomains/ens-contracts/pull/580), and the record-hash comparison in fix 1 was added after Nethermind's review, in [ens-contracts#583](https://github.com/ensdomains/ens-contracts/pull/583). Nethermind's summary report is in the discussion thread.
+
+One finding from that review is acknowledged but not fixed: the first claim for a name after the migration can still use a superseded delegation whose signatures haven't expired yet. The new registrar starts with no stored inceptions for ancestor records, so it has nothing to compare them against until a first proof has been submitted.
+
+### Obsolete Root controllers
+
+Blockful's review of this proposal found two contracts that are still controllers of the ENS root and shouldn't be. A Root controller can set the owner of any TLD that hasn't been locked, so each of these is removed.
+
+* **The 2021 DNSRegistrar**, `0x58774Bb8acD458A640aF0B88238369A167546ef2`. Its oracle trusts only the retired root keys, so it can no longer import names, but anyone can still call it with an empty proof and make it take ownership of an unowned TLD. It stays in the new registrar's list of previous registrars, so `enableNode` can still move any TLD it owns.
+* **TLDToken**, `0xF5823a1BB20d01F1b9d17d27882C5EAcA7C510bd`. This is an ERC-721 contract whose `claim` function lets the holder of a TLD's token set that TLD's owner in ENS. Its owner, the legacy multisig `0xCF60916b6CB4753f58533808fA610FcbD4098Ec0`, can mint a token for any label, which lets it take any TLD other than `.eth`. EP 6.7 removed the multisig's own controller role but left this route open. Once TLDToken is no longer a controller, `claim` reverts for every token, existing ones included. TLDs that have already been claimed keep their current owner.
 
 ### Other changes
 
@@ -65,7 +76,9 @@ Notes:
 
 ENSv2 reserved the DNS TLDs in its root registry at launch. `TemporaryDNSRegistrar` exposes one permissionless operation, `syncTLD(label)` (and `syncTLDs` for batches). For a label on the public suffix list, it either registers the TLD to the DAO's token safe with `DNSTLDResolver` as its resolver, or, if the TLD is already registered, updates its resolver to the current default. It reverts with `TLDNotPublic` for anything else. The token owner and suffix list are immutable; only the DAO can change the default resolver.
 
-It needs two things from the DAO. The first is the `REGISTRAR` and `REGISTER_RESERVED` roles on the root registry (bitmap `0x11`), so that it can register reserved TLDs. The second is operator approval over the tokens held by the DAO token safe, so that it can update the resolver of TLDs the safe already holds. The safe's only owner is the timelock, so the timelock calls `execTransaction` directly with a pre-validated signature.
+It needs two things from the DAO. The first is the `REGISTRAR` and `REGISTER_RESERVED` roles on the root registry (bitmap `0x11`), so that it can register reserved TLDs. The second is operator approval from the DAO token safe, so that it can update the resolver of TLDs the safe already holds. The approval is `setApprovalForAll`, so it covers every root registry token the safe holds, `eth` and `reverse` included; the registrar's code only ever uses it inside `syncTLD`, for labels on the public suffix list. The safe's only owner is the timelock, so the timelock calls `execTransaction` directly with a pre-validated signature.
+
+`REGISTER_RESERVED` can be revoked in a later proposal once the existing TLDs have been moved across. `REGISTRAR` stays until ENSv2 has a native DNSSEC registrar.
 
 This registrar only manages TLDs. It will be replaced when DNS imports are enabled on ENSv2.
 
@@ -76,7 +89,9 @@ This registrar only manages TLDs. It will be replaced when DNS imports are enabl
 | 1 | Root `0xaB528d626EC275E3faD363fF1393A41F581c5897`         | `setController(0xB32cB5677a7C971689228EC835800432B339bA2B, false)`                                                   | Deauthorise the current DNSRegistrar                                                       |
 | 2 | Root `0xaB528d626EC275E3faD363fF1393A41F581c5897`         | `setController(0x084462610A20eFbDB686b30fe587ecA0E234D2EF, true)`                                                    | Authorise the new DNSRegistrar                                                             |
 | 3 | RootRegistry `0x2553c09bE6447BeFfdB86FA622ad41fB8f77A91e` | `grantRootRoles(0x11, 0x9d6D535f08be25A9A2FdA1a1C21217D27d81cC61)`                                                   | Grant TemporaryDNSRegistrar `REGISTRAR` and `REGISTER_RESERVED` on the ENSv2 root registry |
-| 4 | DAOTokenSafe `0x5B716D6587d241166bC8914858640F8684F3A2F3` | `execTransaction(...)` calling `setApprovalForAll(0x9d6D535f08be25A9A2FdA1a1C21217D27d81cC61, true)` on RootRegistry | Approve TemporaryDNSRegistrar as operator for TLD tokens held by the safe                  |
+| 4 | DAOTokenSafe `0x5B716D6587d241166bC8914858640F8684F3A2F3` | `execTransaction(...)` calling `setApprovalForAll(0x9d6D535f08be25A9A2FdA1a1C21217D27d81cC61, true)` on RootRegistry | Approve TemporaryDNSRegistrar as operator for root registry tokens held by the safe        |
+| 5 | Root `0xaB528d626EC275E3faD363fF1393A41F581c5897`         | `setController(0x58774Bb8acD458A640aF0B88238369A167546ef2, false)`                                                   | Deauthorise the 2021 DNSRegistrar                                                          |
+| 6 | Root `0xaB528d626EC275E3faD363fF1393A41F581c5897`         | `setController(0xF5823a1BB20d01F1b9d17d27882C5EAcA7C510bd, false)`                                                   | Deauthorise TLDToken                                                                       |
 
 ### Calldata
 
@@ -88,6 +103,10 @@ This registrar only manages TLDs. It will be replaced when DNS imports are enabl
 3. 0x072d5d7700000000000000000000000000000000000000000000000000000000000000110000000000000000000000009d6d535f08be25a9a2fda1a1c21217d27d81cc61
 
 4. 0x6a7612020000000000000000000000002553c09be6447beffdb86fa622ad41fb8f77a91e0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000014000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001c00000000000000000000000000000000000000000000000000000000000000044a22cb4650000000000000000000000009d6d535f08be25a9a2fda1a1c21217d27d81cc610000000000000000000000000000000000000000000000000000000000000001000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000041000000000000000000000000Fe89cc7aBB2C4183683ab71653C4cdc9B02D44b700000000000000000000000000000000000000000000000000000000000000000100000000000000000000000000000000000000000000000000000000000000
+
+5. 0xe0dba60f00000000000000000000000058774bb8acd458a640af0b88238369a167546ef20000000000000000000000000000000000000000000000000000000000000000
+
+6. 0xe0dba60f000000000000000000000000f5823a1bb20d01f1b9d17d27882c5eaca7c510bd0000000000000000000000000000000000000000000000000000000000000000
 ```
 
 ### After execution
@@ -99,7 +118,9 @@ Two permissionless follow-up steps move the TLDs across. ENS Labs will run both 
 
 Names that have already been imported onchain keep their owner, resolver and records throughout.
 
-The current registrar, oracle and offchain resolver are left in place but unused. The 2021 registrar is not touched by this proposal.
+`.hiphop` is the one TLD these steps can't move. It is owned by an external account and not by a registrar, so `enableNode` reverts for it, and it stays on the old `OffchainDNSResolver` (`0xF142B308cF687d4358410a4cB885513b30A42025`) until its owner changes the resolver.
+
+The current registrar, oracle and offchain resolver are left in place but unused.
 
 ## Verifying this proposal
 
@@ -108,5 +129,8 @@ The current registrar, oracle and offchain resolver are left in place but unused
 * `DNSSECImpl.owner()` returns the timelock, and `algorithms()` and `digests()` return the addresses listed above.
 * `DNSRegistrar.oracle()` and `DNSRegistrar.resolver()` return the new oracle and resolver, and `wasRegistrar(0xB32cB5677a7C971689228EC835800432B339bA2B)` returns true.
 * `OffchainDNSResolver.oracle()` returns the new oracle.
+* Before execution, `Root.controllers()` returns true for `0xB32cB5677a7C971689228EC835800432B339bA2B`, `0x58774Bb8acD458A640aF0B88238369A167546ef2` and `0xF5823a1BB20d01F1b9d17d27882C5EAcA7C510bd`, and false for `0x084462610A20eFbDB686b30fe587ecA0E234D2EF`. After execution each of the four is reversed. The Root emits no event when a controller changes, so this has to be read from state.
+* `TLDToken.owner()` returns `0xCF60916b6CB4753f58533808fA610FcbD4098Ec0`.
 * `TemporaryDNSRegistrar.owner()` returns the timelock, `TOKEN_OWNER()` returns the DAO token safe, and `defaultResolver()` returns `0x6695327EE70F41151d2cBADC3ABBb6e4a58e739c`, whose `DNSSEC_ORACLE()` is the new oracle.
-* The fork tests in [contracts-v2#504](https://github.com/ensdomains/contracts-v2/pull/504) (`test/fork/DNSRegistrarV1.test.ts` and `test/fork/TemporaryDNSRegistrar.test.ts`) execute these four calls as the timelock against mainnet state, then call `enableNode` and `syncTLD` and resolve known DNS names through the result.
+* The fork tests in [contracts-v2#504](https://github.com/ensdomains/contracts-v2/pull/504) (`test/fork/DNSRegistrarV1.test.ts` and `test/fork/TemporaryDNSRegistrar.test.ts`) execute the first four calls as the timelock against mainnet state, then call `enableNode` and `syncTLD` and resolve known DNS names through the result.
+* Blockful's fork tests of the whole proposal are at [blockful/dao-proposals](https://github.com/blockful/dao-proposals/tree/main/src/ens/proposals/ep-dnssec-ksk-rollover).
