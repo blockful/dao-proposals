@@ -1,8 +1,8 @@
 {
-  "source": "https://ens.gov.blockful.io/proposals/new?draftId=a525625b-12ed-4050-84fb-b3f8fdc48f56",
-  "draftId": "a525625b-12ed-4050-84fb-b3f8fdc48f56",
+  "source": "https://ens.gov.blockful.io/proposals/new?draftId=9cf7460d-a2d6-4a3d-8d31-798ad0cfd6fe",
+  "draftId": "9cf7460d-a2d6-4a3d-8d31-798ad0cfd6fe",
   "author": "0xb8c2c29ee19d8307cb7255e1cd9cbde883a267d5",
-  "fetchedAt": "2026-11-23T17:12:03Z",
+  "fetchedAt": "2026-11-30T13:00:51Z",
   "executableCalls": [
     {
       "target": "0xaB528d626EC275E3faD363fF1393A41F581c5897",

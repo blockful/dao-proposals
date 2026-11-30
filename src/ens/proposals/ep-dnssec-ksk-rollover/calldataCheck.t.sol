@@ -247,6 +247,34 @@ contract Proposal_ENS_EP_DNSSEC_KSK_Rollover_Draft_Test is ENS_Governance, SafeH
         _assertSuffixList(7);
     }
 
+    function test_ethAndReverseCannotBeSynced() public {
+        _executeAsTimelock();
+        string[2] memory labels = ["eth", "reverse"];
+        address anyone = makeAddr("anyone");
+        for (uint256 i; i < labels.length; ++i) {
+            bytes memory name = _dnsName(labels[i]);
+            uint256 id = _labelId(labels[i]);
+            assertFalse(suffixes.isPublicSuffix(name));
+            assertEq(rootRegistryV2.getOwner(id), DAO_TOKEN_SAFE);
+            address v2Resolver = rootRegistryV2.getResolver(labels[i]);
+            address v1Owner = registry.owner(namehash(bytes(labels[i])));
+            address v1Resolver = registry.resolver(namehash(bytes(labels[i])));
+
+            vm.prank(anyone);
+            vm.expectRevert(abi.encodeWithSignature("TLDNotPublic(string)", labels[i]));
+            temporaryRegistrar.syncTLD(labels[i]);
+
+            vm.prank(anyone);
+            vm.expectRevert(abi.encodeWithSignature("InvalidPublicSuffix(bytes)", name));
+            newRegistrar.enableNode(name);
+
+            assertEq(rootRegistryV2.getResolver(labels[i]), v2Resolver);
+            assertEq(rootRegistryV2.getOwner(id), DAO_TOKEN_SAFE);
+            assertEq(registry.owner(namehash(bytes(labels[i]))), v1Owner);
+            assertEq(registry.resolver(namehash(bytes(labels[i]))), v1Resolver);
+        }
+    }
+
     function _executeAsTimelock() internal {
         (targets, values, signatures, calldatas, description) = _generateCallData();
         vm.warp(block.timestamp + 9 days);
