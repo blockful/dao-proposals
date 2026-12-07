@@ -1,0 +1,13 @@
+{
+  "source": "https://ens.gov.blockful.io/proposals/new?draftId=5dab8ed8-ee4f-400a-af92-73dcf6202f4e&view=editor",
+  "draftId": "5dab8ed8-ee4f-400a-af92-73dcf6202f4e",
+  "author": "0x76a6d08b82034b397e7e09dae4377c18f132bbb8",
+  "fetchedAt": "2026-12-07T10:37:12Z",
+  "executableCalls": [
+    {
+      "target": "0x4F2083f5fBede34C2714aFfb3105539775f7FE64",
+      "calldata": "0x",
+      "value": "4450000000000000000000"
+    }
+  ]
+}
