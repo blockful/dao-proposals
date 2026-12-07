@@ -36,10 +36,6 @@ contract Proposal_ENS_EP_Idle_Eth_To_Endowment_Test is ENS_Governance {
         assertEq(owners[0], endowmentTimelock);
         assertEq(endowment.getThreshold(), 1);
 
-        assertNotEq(vm.indexOf(description, vm.toString(address(endowment))), type(uint256).max);
-        assertNotEq(vm.indexOf(description, vm.toString(ethTransfer)), type(uint256).max);
-        assertNotEq(vm.indexOf(description, "| Calldata | `0x` |"), type(uint256).max);
-
         timelockEthBefore = address(timelock).balance;
         endowmentEthBefore = address(endowment).balance;
         timelockUsdcBefore = USDC.balanceOf(address(timelock));

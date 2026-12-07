@@ -2,7 +2,7 @@
 
 ## **Summary**
 
-This proposal transfers **4,450 ETH** from the DAO wallet (wallet.ensdao.eth) to the ENS Endowment (endowment.ensdao.eth). The ETH has sat unused in the DAO wallet since the registrar controllers stopped sending revenue there in April 2026’ The transfer completes item (b) of the Treasury [Flow Automation proposal (EP 6.39](https://discuss.ens.domains/t/executable-treasury-flow-automation/21923)), which was described in the forum draft but not included in the executed transactions.
+This proposal transfers **4,450 ETH** from the DAO wallet (wallet.ensdao.eth) to the ENS Endowment (endowment.ensdao.eth). The ETH has sat unused in the DAO wallet since the registrar controllers stopped sending revenue there in April 2026. The transfer completes item (b) of the [Treasury Flow Automation proposal (EP 6.39)](https://discuss.ens.domains/t/executable-treasury-flow-automation/21923), which was described in the forum draft but not included in the executed transactions.
 
 ## **Abstract**
 
@@ -27,27 +27,26 @@ The executed proposal ([Tally](https://www.tally.xyz/gov/ens/proposal/1037275520
 
 ## **Specification**
 
-One transaction, executed by the DAO wallet (wallet.ensdao.eth, 0xFe89cc7aBB2C4183683ab71653C4cdc9B02D44b7) through the ENS governor and timelock. 
+One transaction, executed by the DAO wallet (wallet.ensdao.eth, 0xFe89cc7aBB2C4183683ab71653C4cdc9B02D44b7) through the ENS governor and timelock.
 
 The Endowment Safe receives ETH without any action on its side; its custody arrangement under the EndowmentTimelock is unchanged.
 
-| Field | Value |
-|---|---|
-| Target | `0x4F2083f5fBede34C2714aFfb3105539775f7FE64` (endowment.ensdao.eth) |
-| Value | 4,450 ETH (`4450000000000000000000` wei) |
-| Function | none (plain ETH transfer) |
-| Calldata | `0x` |
+| Field    | Value                                                               |
+| -------- | ------------------------------------------------------------------- |
+| Target   | `0x4F2083f5fBede34C2714aFfb3105539775f7FE64` (endowment.ensdao.eth) |
+| Value    | 4,450 ETH (`4450000000000000000000` wei)                            |
+| Function | none (plain ETH transfer)                                           |
+| Calldata | `0x`                                                                |
 
 ### **After execution**
 
 * The DAO wallet holds about 49.79 ETH and its full USDC balance.
-
 * The Endowment receives 4,450 ETH. KPK deploys it under the IPS and reports it in the next monthly update.
 
 ### **Voting**
 
 Executable proposal: 7-day on-chain vote, 1% quorum, simple majority, then the 2-day timelock before execution.
 
----
+***
 
 KPK is happy to answer questions in this thread before the proposal goes on chain.

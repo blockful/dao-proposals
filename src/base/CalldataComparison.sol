@@ -102,23 +102,13 @@ abstract contract CalldataComparison is Test {
         result[0] = abi.decode(ret2, (string));
     }
 
-    function _decodeCalldatasArray(string memory j) public pure returns (bytes[] memory) {
-        return abi.decode(vm.parseJson(j, ".executableCalls[*].calldata"), (bytes[]));
-    }
-
-    function _decodeCalldataSingle(string memory j) public pure returns (bytes memory) {
-        return abi.decode(vm.parseJson(j, ".executableCalls[*].calldata"), (bytes));
-    }
-
+    // Read each call by index: a lone "0x" calldata decodes as an empty bytes[] through [*]
     function _parseJsonCalldatas(string memory j) internal returns (bytes[] memory result) {
-        (bool ok, bytes memory ret) = address(this).call(abi.encodeWithSelector(this._decodeCalldatasArray.selector, j));
-        if (ok) return abi.decode(ret, (bytes[]));
-
-        (bool ok2, bytes memory ret2) =
-            address(this).call(abi.encodeWithSelector(this._decodeCalldataSingle.selector, j));
-        require(ok2, "JSON calldata decode failed");
-        result = new bytes[](1);
-        result[0] = abi.decode(ret2, (bytes));
+        address[] memory targets = _parseJsonTargets(j);
+        result = new bytes[](targets.length);
+        for (uint256 i = 0; i < targets.length; i++) {
+            result[i] = vm.parseJsonBytes(j, string.concat(".executableCalls[", vm.toString(i), "].calldata"));
+        }
     }
 
     function dirPath() public virtual returns (string memory) {
