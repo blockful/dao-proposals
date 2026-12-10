@@ -39,7 +39,11 @@ function parseLiveRef(input) {
 }
 
 function cast(args) {
-    return execFileSync('cast', args, { encoding: 'utf-8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+    return execFileSync('cast', args, {
+        encoding: 'utf-8',
+        stdio: ['ignore', 'pipe', 'pipe'],
+        maxBuffer: 50 * 1024 * 1024,
+    }).trim();
 }
 
 async function fetchLiveProposal(daoKey, onchainId, outputDir) {
