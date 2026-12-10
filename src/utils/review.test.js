@@ -62,7 +62,7 @@ test('parseRef reads every proposal URL we get', () => {
 test('proposal links go through the ENS governance front end', () => {
     assert.strictEqual(review.proposalLink('ens', 'live', '7'), 'https://ens.gov.blockful.io/proposals/7');
     assert.strictEqual(review.proposalLink('ens', 'draft', DRAFT), `https://ens.gov.blockful.io/proposals/new?draftId=${DRAFT}`);
-    assert.strictEqual(review.proposalLink('uniswap', 'live', '7'), 'https://www.tally.xyz/gov/uniswap/proposal/7');
+    assert.strictEqual(review.proposalLink('uniswap', 'live', '7'), 'https://app.anticapture.com/uni/proposals/7');
     assert.strictEqual(review.proposalLink('uniswap', 'draft', DRAFT), `https://app.anticapture.com/uni/proposals/new?draftId=${DRAFT}`);
 });
 

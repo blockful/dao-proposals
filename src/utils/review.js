@@ -94,6 +94,7 @@ function proposalLink(daoKey, phase, id) {
     }
     if (phase !== 'live') return null;
     if (dao.proposalUrl) return dao.proposalUrl.replace('{id}', id);
+    if (dao.anticaptureId) return `https://app.anticapture.com/${dao.anticaptureId}/proposals/${id}`;
     return dao.tallySlug ? `https://www.tally.xyz/gov/${dao.tallySlug}/proposal/${id}` : null;
 }
 
