@@ -13,6 +13,7 @@
         "token": "0xC18360217D8F7Ab5e7c516566761Ea12Ce7F9D72"
       },
       "tallySlug": "ens",
+      "anticaptureId": "ens",
       "proposalUrl": "https://ens.gov.blockful.io/proposals/{id}",
       "proposalPrefix": "ep",
       "contractNaming": "Proposal_ENS_EP_{epoch}_{number}_Test",
@@ -34,6 +35,7 @@
         "token": "0x1f9840a85d5aF5bf1D1762F925BDADdC4201F984"
       },
       "tallySlug": "uniswap",
+      "anticaptureId": "uni",
       "proposalPrefix": "proposal",
       "contractNaming": "Proposal_UNI_{number}_Test",
       "helpers": [],
@@ -55,6 +57,7 @@
         "token": "0xe485E2f1bab389C08721B291f6b59780feC83Fd7"
       },
       "tallySlug": null,
+      "anticaptureId": "shu",
       "proposalPrefix": "proposal",
       "contractNaming": "Proposal_Shutter_{name}_Test",
       "helpers": [],
@@ -75,6 +78,7 @@
         "token": "0xc00e94Cb662C3520282E6f5717214004A7f26888"
       },
       "tallySlug": "compound",
+      "anticaptureId": "comp",
       "proposalPrefix": "proposal",
       "contractNaming": "Proposal_COMP_{number}_Test",
       "helpers": [],
@@ -96,6 +100,7 @@
         "staking": "0x2FC93484614a34f26F7970CBB94615bA109BB4bf"
       },
       "tallySlug": null,
+      "anticaptureId": "torn",
       "proposalPrefix": "proposal",
       "contractNaming": "Proposal_TORN_{number}_Test",
       "helpers": [],
@@ -116,6 +121,7 @@
         "token": "0x9C8fF314C9Bc7F6e59A9d9225Fb22946427eDC03"
       },
       "tallySlug": null,
+      "anticaptureId": "nouns",
       "proposalPrefix": "proposal",
       "contractNaming": "Proposal_NOUNS_{number}_Test",
       "helpers": [],
@@ -136,6 +142,7 @@
         "token": "0x4b10701Bfd7BFEdc47d50562b76b436fbB5BdB3B"
       },
       "tallySlug": null,
+      "anticaptureId": "lil_nouns",
       "proposalPrefix": "proposal",
       "contractNaming": "Proposal_LIL_NOUNS_{number}_Test",
       "helpers": [],
