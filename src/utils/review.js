@@ -4,15 +4,15 @@ const path = require('path');
 const { execFileSync, spawnSync } = require('child_process');
 const { parseArgs } = require('util');
 
-const { fetchLiveProposal } = require('./fetchLiveProposal');
+const { fetchLiveProposal, daoKeyFromSlug } = require('./fetchLiveProposal');
 const { fetchDraft } = require('./fetchDraft');
+const { PROPOSAL_CREATED, decodeProposalCreated } = require('./proposalEvent');
 
 const registry = JSON.parse(fs.readFileSync(path.resolve(__dirname, '..', 'dao-registry.json'), 'utf-8'));
 
 const TEST_FILE = 'calldataCheck.t.sol';
 const JSON_FILE = 'proposalCalldata.json';
 const DESCRIPTION_FILE = 'proposalDescription.md';
-const PROPOSAL_CREATED = 'ProposalCreated(uint256,address,address[],uint256[],string[],bytes[],uint256,uint256,string)';
 const CHAIN_CHECKED_TYPES = ['governor-timelock'];
 const SKELETON_BASES = ['ENS_Governance', 'UNI_Governance'];
 const DESCRIPTION_HASHED_BASES = ['ENS_Governance'];
@@ -71,7 +71,7 @@ function daoFromUrl(input) {
         input.match(/\/gov\/([^/]+)\/proposal/i) ||
         input.match(/\/\/([^./]+)\.gov\.blockful\.io/i) ||
         input.match(/anticapture\.com\/([^/]+)\//i);
-    return match ? match[1].toLowerCase() : 'ens';
+    return match ? daoKeyFromSlug(match[1]) : 'ens';
 }
 
 function parseRef(input) {
@@ -87,11 +87,14 @@ function parseRef(input) {
 function proposalLink(daoKey, phase, id) {
     const dao = registry.daos[daoKey];
     if (phase === 'draft') {
-        const site = dao.proposalUrl ? new URL(dao.proposalUrl).origin : `https://app.anticapture.com/${daoKey}`;
+        const site = dao.proposalUrl
+            ? new URL(dao.proposalUrl).origin
+            : `https://app.anticapture.com/${dao.anticaptureId || daoKey}`;
         return `${site}/proposals/new?draftId=${id}`;
     }
     if (phase !== 'live') return null;
     if (dao.proposalUrl) return dao.proposalUrl.replace('{id}', id);
+    if (dao.anticaptureId) return `https://app.anticapture.com/${dao.anticaptureId}/proposals/${id}`;
     return dao.tallySlug ? `https://www.tally.xyz/gov/${dao.tallySlug}/proposal/${id}` : null;
 }
 
@@ -124,28 +127,6 @@ function contractName(daoKey, name, phase) {
 }
 
 // ─── Chain reads ────────────────────────────────────────────────────
-
-function decodeProposalCreated(data) {
-    const bytes = Buffer.from(data.replace(/^0x/, ''), 'hex');
-    const word = (offset) => BigInt(`0x${bytes.subarray(offset, offset + 32).toString('hex')}`);
-    const number = (offset) => Number(word(offset));
-    const blob = (offset) => bytes.subarray(offset + 32, offset + 32 + number(offset));
-    const words = (offset) => Array.from({ length: number(offset) }, (_, i) => word(offset + 32 + 32 * i));
-    const blobs = (offset) => {
-        const base = offset + 32;
-        return Array.from({ length: number(offset) }, (_, i) => blob(base + number(base + 32 * i)));
-    };
-
-    return {
-        id: word(0),
-        proposer: `0x${word(32).toString(16).padStart(40, '0')}`,
-        targets: words(number(64)).map((t) => `0x${t.toString(16).padStart(40, '0')}`),
-        values: words(number(96)),
-        signatures: blobs(number(128)).map((s) => s.toString('utf-8')),
-        calldatas: blobs(number(160)).map((c) => `0x${c.toString('hex')}`),
-        description: Buffer.from(blob(number(256))),
-    };
-}
 
 function readProposalEvent(daoKey, block, id) {
     const logs = JSON.parse(
@@ -309,8 +290,8 @@ async function start(input, flags) {
 
     const fetched = fs.mkdtempSync(path.join(os.tmpdir(), 'review-'));
     if (ref.phase === 'live') {
-        if (!dao.tallySlug) fail(`${dao.name} has no Tally slug, so fetch its proposal by hand.`);
-        await fetchLiveProposal(ref.id, fetched, `eip155:1:${dao.contracts.governor}`);
+        if (!dao.anticaptureId) fail(`${dao.name} is not on Anticapture, so fetch its proposal by hand.`);
+        await fetchLiveProposal(ref.dao, ref.id, fetched).catch((error) => fail(error.message));
     } else if (ref.phase === 'draft') {
         await fetchDraft(ref.dao, ref.id, fetched, input);
     }

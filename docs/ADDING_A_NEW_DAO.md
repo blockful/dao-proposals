@@ -22,6 +22,7 @@ Before starting, collect:
 | Token address             | `0xC18360...`     | Governor contract's `token()` method    |
 | Chain                     | mainnet           | Tally                                   |
 | Tally slug                | `ens`             | URL: `tally.xyz/gov/{slug}`             |
+| Anticapture id            | `ens`             | URL: `app.anticapture.com/{id}`         |
 | Proposer address          | `0x5BFCB4...`     | Any delegate with enough tokens         |
 | Voter addresses (10+)     | See ens.t.sol     | Top delegates on Tally                  |
 
@@ -94,6 +95,7 @@ existing entries as a template. All fields are required:
         "token": "0x..."
       },
       "tallySlug": "mydao",
+      "anticaptureId": "mydao",
       "proposalPrefix": "proposal",
       "contractNaming": "Proposal_MyDAO_{number}_Test",
       "helpers": [],
@@ -109,8 +111,9 @@ existing entries as a template. All fields are required:
 
 Use an existing live proposal to validate the infrastructure works end-to-end:
 
-1. Find a recently executed proposal on Tally
-2. Fetch its data: `node src/utils/fetchLiveProposal.js {URL} src/{dao-name}/proposals/{id}`
+1. Find a recently executed proposal on Anticapture
+2. Fetch its data:
+   `node src/utils/fetchLiveProposal.js https://app.anticapture.com/{anticaptureId}/proposals/{id} src/{dao-name}/proposals/{id}`
 3. Write a `calldataCheck.t.sol` that reconstructs the calldata from interfaces
 4. Run: `forge test --match-path "src/{dao-name}/proposals/{id}/*" -vv`
 

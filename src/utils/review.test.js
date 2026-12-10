@@ -46,11 +46,14 @@ test('parseRef reads every proposal URL we get', () => {
     live(`https://ens.gov.blockful.io/proposals/${ID}`, 'ens');
     live(`https://anticapture.com/ens/governance/proposal/${ID}`, 'ens');
     live(`https://www.tally.xyz/gov/uniswap/proposal/${ID}`, 'uniswap');
+    live(`https://app.anticapture.com/uni/proposals/${ID}`, 'uniswap');
+    live(`https://app.anticapture.com/lil_nouns/proposals/${ID}`, 'lil-nouns');
     live(ID, 'ens');
 
     const draft = (input, dao) => assert.deepStrictEqual(review.parseRef(input), { phase: 'draft', dao, id: DRAFT });
     draft(`https://ens.gov.blockful.io/proposals/new?draftId=${DRAFT}`, 'ens');
     draft(`https://app.anticapture.com/shutter/proposals/new?draftId=${DRAFT}`, 'shutter');
+    draft(`https://app.anticapture.com/shu/proposals/new?draftId=${DRAFT}`, 'shutter');
     draft(DRAFT, 'ens');
 
     assert.strictEqual(review.parseRef('https://discuss.ens.domains/t/some-topic/22475'), null);
@@ -59,8 +62,16 @@ test('parseRef reads every proposal URL we get', () => {
 test('proposal links go through the ENS governance front end', () => {
     assert.strictEqual(review.proposalLink('ens', 'live', '7'), 'https://ens.gov.blockful.io/proposals/7');
     assert.strictEqual(review.proposalLink('ens', 'draft', DRAFT), `https://ens.gov.blockful.io/proposals/new?draftId=${DRAFT}`);
-    assert.strictEqual(review.proposalLink('uniswap', 'live', '7'), 'https://www.tally.xyz/gov/uniswap/proposal/7');
-    assert.strictEqual(review.proposalLink('uniswap', 'draft', DRAFT), `https://app.anticapture.com/uniswap/proposals/new?draftId=${DRAFT}`);
+    assert.strictEqual(review.proposalLink('uniswap', 'live', '7'), 'https://app.anticapture.com/uni/proposals/7');
+    assert.strictEqual(review.proposalLink('uniswap', 'draft', DRAFT), `https://app.anticapture.com/uni/proposals/new?draftId=${DRAFT}`);
+});
+
+test('live proposals are fetched by their Anticapture id', () => {
+    const { parseLiveRef } = require('./fetchLiveProposal');
+    assert.deepStrictEqual(parseLiveRef('https://app.anticapture.com/uni/proposals/104'), { dao: 'uniswap', id: '104' });
+    assert.deepStrictEqual(parseLiveRef('https://www.tally.xyz/gov/compound/proposal/612'), { dao: 'compound', id: '612' });
+    assert.deepStrictEqual(parseLiveRef(`https://ens.gov.blockful.io/proposals/${ID}`), { dao: 'ens', id: ID });
+    assert.strictEqual(parseLiveRef('https://discuss.ens.domains/t/some-topic'), null);
 });
 
 test('names come from the proposal title', () => {
