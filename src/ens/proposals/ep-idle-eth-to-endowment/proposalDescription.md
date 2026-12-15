@@ -1,5 +1,7 @@
 # [Executable] Transfer idle ETH from the DAO wallet to the Endowment
 
+https://discuss.ens.domains/t/draft-executable-transfer-idle-eth-from-the-dao-wallet-to-the-endowment/22569
+
 ## **Summary**
 
 This proposal transfers **4,450 ETH** from the DAO wallet (wallet.ensdao.eth) to the ENS Endowment (endowment.ensdao.eth). The ETH has sat unused in the DAO wallet since the registrar controllers stopped sending revenue there in April 2026. The transfer completes item (b) of the [Treasury Flow Automation proposal (EP 6.39)](https://discuss.ens.domains/t/executable-treasury-flow-automation/21923), which was described in the forum draft but not included in the executed transactions.

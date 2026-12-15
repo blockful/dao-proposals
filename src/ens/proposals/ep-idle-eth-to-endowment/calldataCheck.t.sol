@@ -17,16 +17,26 @@ contract Proposal_ENS_EP_Idle_Eth_To_Endowment_Test is ENS_Governance {
     uint256 constant ethTransfer = 4450 ether;
     uint256 constant timelockEthAtFork = 4_499_789_408_485_555_923_108;
     uint256 constant timelockEthLeft = 49_789_408_485_555_923_108;
+    address constant rolesModifier = 0xa23BEBFD3628D6Dd7B0638c147db11d9B6FaBD59;
+    address constant allowanceModule = 0xCFbFaC74C26F8647cBDb8c5caf80BB5b32E43134;
+    uint256 constant expectedProposalId =
+        73_135_762_538_066_428_203_677_903_372_834_353_881_376_061_241_279_202_342_537_960_945_050_091_903_953;
 
     uint256 timelockEthBefore;
     uint256 endowmentEthBefore;
     uint256 timelockUsdcBefore;
 
     function _selectFork() public override {
-        vm.createSelectFork({ blockNumber: 26_567_518, urlOrAlias: "mainnet" });
+        vm.createSelectFork({ blockNumber: 26_607_323, urlOrAlias: "mainnet" });
+    }
+
+    function _proposer() public pure override returns (address) {
+        return 0x1D5460F896521aD685Ea4c3F2c679Ec0b6806359; // coltron.eth
     }
 
     function _beforeProposal() public override {
+        assertEq(proposalId, expectedProposalId);
+
         bytes32 node = namehash(bytes("endowment.ensdao.eth"));
         address resolver = IENSRegistryWithFallback(ENSConstants.ENS_REGISTRY).resolver(node);
         assertEq(IEthTLDResolver(resolver).addr(node), address(endowment));
@@ -35,6 +45,7 @@ contract Proposal_ENS_EP_Idle_Eth_To_Endowment_Test is ENS_Governance {
         assertEq(owners.length, 1);
         assertEq(owners[0], endowmentTimelock);
         assertEq(endowment.getThreshold(), 1);
+        _assertModules();
 
         timelockEthBefore = address(timelock).balance;
         endowmentEthBefore = address(endowment).balance;
@@ -73,10 +84,19 @@ contract Proposal_ENS_EP_Idle_Eth_To_Endowment_Test is ENS_Governance {
         assertEq(owners.length, 1);
         assertEq(owners[0], endowmentTimelock);
         assertEq(endowment.getThreshold(), 1);
+        _assertModules();
+    }
+
+    function _assertModules() internal view {
+        (address[] memory modules, address next) = endowment.getModulesPaginated(address(0x1), 10);
+        assertEq(modules.length, 2);
+        assertEq(modules[0], rolesModifier);
+        assertEq(modules[1], allowanceModule);
+        assertEq(next, address(0x1));
     }
 
     function _isProposalSubmitted() public pure override returns (bool) {
-        return false;
+        return true;
     }
 
     function dirPath() public pure override returns (string memory) {
