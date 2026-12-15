@@ -350,6 +350,8 @@ contract Proposal_UNI_103_DestinationChains is Test {
     bytes[2] internal depositData;
     uint64[2] internal depositGasLimits;
     bytes32 internal hookViewsBefore;
+    uint24 internal sellFeeBefore;
+    uint24 internal buyFeeBefore;
     uint256 internal releaseSupplyBefore;
     uint256 internal releaseDepositCountBefore;
 
@@ -446,13 +448,19 @@ contract Proposal_UNI_103_DestinationChains is Test {
     function _ethereumLeg() internal {
         console2.log("== Ethereum leg: VolatilePair hook upgrade");
         _hookPreState();
+        bool cleanStart = _noExpiredTempFee(_mainnetForkBlock() + 1);
         uint256 beforeUpgrade = vm.snapshotState();
         SwapResult[3] memory current = _swapScenario("swaps with the current implementation");
         vm.revertToState(beforeUpgrade);
         _executeProposalAsTimelock();
         _hookPostState();
         SwapResult[3] memory upgraded = _swapScenario("swaps with the new implementation");
-        _compareSwapScenarios(current, upgraded);
+        _compareSwapScenarios(current, upgraded, cleanStart);
+    }
+
+    function _noExpiredTempFee(uint256 blockNumber) internal view returns (bool) {
+        IL2VolatilePairHook.FeeState memory s = IL2VolatilePairHook(HOOK).feeState(ETH_USDC_POOL_ID);
+        return s.tempFeeE6 == 0 || blockNumber - s.blockNumber <= MAX_TEMP_FEE_BLOCK_GAP;
     }
 
     function _hookPreState() internal {
@@ -469,6 +477,7 @@ contract Proposal_UNI_103_DestinationChains is Test {
         assertFalse(hasGap, "current implementation has no maxTempFeeBlockGap");
         _assertHookRoles();
         hookViewsBefore = keccak256(_hookViews());
+        (sellFeeBefore, buyFeeBefore) = IL2VolatilePairHook(HOOK).getFee(_ethUsdcKey());
         _logHook("before");
     }
 
@@ -479,6 +488,14 @@ contract Proposal_UNI_103_DestinationChains is Test {
         );
         _assertHookRoles();
         assertEq(keccak256(_hookViews()), hookViewsBefore, "every other hook getter is unchanged");
+        (uint24 sellFee, uint24 buyFee) = IL2VolatilePairHook(HOOK).getFee(_ethUsdcKey());
+        if (_noExpiredTempFee(block.number)) {
+            assertEq(sellFee, sellFeeBefore, "sell fee unchanged while the temporary fee still applies");
+            assertEq(buyFee, buyFeeBefore, "buy fee unchanged while the temporary fee still applies");
+        } else {
+            assertLe(sellFee, sellFeeBefore, "an expired temporary fee can only lower the sell fee");
+            assertLe(buyFee, buyFeeBefore, "an expired temporary fee can only lower the buy fee");
+        }
         _logHook("after");
     }
 
@@ -497,18 +514,17 @@ contract Proposal_UNI_103_DestinationChains is Test {
     }
 
     function _hookViews() internal view returns (bytes memory out) {
-        bytes[] memory calls = new bytes[](11);
+        bytes[] memory calls = new bytes[](10);
         calls[0] = abi.encodeCall(IL2VolatilePairHook.poolManager, ());
         calls[1] = abi.encodeCall(IL2VolatilePairHook.feeConfig, (ETH_USDC_POOL_ID));
         calls[2] = abi.encodeCall(IL2VolatilePairHook.feeState, (ETH_USDC_POOL_ID));
-        calls[3] = abi.encodeCall(IL2VolatilePairHook.getFee, (_ethUsdcKey()));
-        calls[4] = abi.encodeCall(IL2VolatilePairHook.getHookPermissions, ());
-        calls[5] = abi.encodeCall(IL2VolatilePairHook.CONFIG_MANAGER_ROLE, ());
-        calls[6] = abi.encodeCall(IL2VolatilePairHook.POOL_INITIALIZER_ROLE, ());
-        calls[7] = abi.encodeCall(IL2VolatilePairHook.UPGRADE_INTERFACE_VERSION, ());
-        calls[8] = abi.encodeCall(IL2VolatilePairHook.supportsInterface, (type(IL2AccessControl).interfaceId));
-        calls[9] = abi.encodeCall(IL2AccessControl.hasRole, (bytes32(0), TIMELOCK));
-        calls[10] = abi.encodeCall(IL2AccessControl.hasRole, (keccak256("POOL_INITIALIZER_ROLE"), POOL_INITIALIZER));
+        calls[3] = abi.encodeCall(IL2VolatilePairHook.getHookPermissions, ());
+        calls[4] = abi.encodeCall(IL2VolatilePairHook.CONFIG_MANAGER_ROLE, ());
+        calls[5] = abi.encodeCall(IL2VolatilePairHook.POOL_INITIALIZER_ROLE, ());
+        calls[6] = abi.encodeCall(IL2VolatilePairHook.UPGRADE_INTERFACE_VERSION, ());
+        calls[7] = abi.encodeCall(IL2VolatilePairHook.supportsInterface, (type(IL2AccessControl).interfaceId));
+        calls[8] = abi.encodeCall(IL2AccessControl.hasRole, (bytes32(0), TIMELOCK));
+        calls[9] = abi.encodeCall(IL2AccessControl.hasRole, (keccak256("POOL_INITIALIZER_ROLE"), POOL_INITIALIZER));
         for (uint256 i; i < calls.length; i++) {
             (bool ok, bytes memory ret) = HOOK.staticcall(calls[i]);
             require(ok, "hook getter reverted");
@@ -664,21 +680,34 @@ contract Proposal_UNI_103_DestinationChains is Test {
         console2.log("  block N+3: buy 1,000 USDC, fee pips / temp fee pips", results[2].fee, results[2].tempFeeE6);
     }
 
-    function _compareSwapScenarios(SwapResult[3] memory current, SwapResult[3] memory upgraded) internal pure {
+    function _compareSwapScenarios(
+        SwapResult[3] memory current,
+        SwapResult[3] memory upgraded,
+        bool cleanStart
+    )
+        internal
+        pure
+    {
         SwapResult memory oldNext = current[1];
         SwapResult memory oldLater = current[2];
         SwapResult memory newNext = upgraded[1];
         SwapResult memory newLater = upgraded[2];
-        assertEq(upgraded[0].fee, current[0].fee, "in-block backrun fee unchanged");
         assertTrue(oldNext.newBlockState && newNext.newBlockState, "N+1 buy opens the block");
         assertTrue(oldLater.newBlockState && newLater.newBlockState, "N+3 buy opens the block");
         assertFalse(oldNext.tempOnBid, "a down move puts the temp fee on buys");
         assertGt(oldNext.tempFeeE6, 0, "temp fee after the move");
-        assertEq(newNext.tempFeeE6, oldNext.tempFeeE6, "gap of 1 block keeps the temp fee");
-        assertEq(newNext.fee, oldNext.fee, "N+1 fee unchanged");
-        assertEq(oldLater.tempFeeE6, oldNext.tempFeeE6, "current code charges the temp fee 3 blocks later");
-        assertEq(oldLater.fee, oldNext.fee, "current code charges the same fee 3 blocks later");
+        assertGt(newNext.tempFeeE6, 0, "gap of 1 block keeps the temp fee");
+        assertGt(oldLater.tempFeeE6, 0, "current code charges the temp fee 3 blocks later");
         assertEq(newLater.tempFeeE6, 0, "new code drops the temp fee after 1 block");
+        if (!cleanStart) {
+            console2.log("the pool starts with an expired temporary fee, so only the N+3 rule is compared");
+            return;
+        }
+        assertEq(upgraded[0].fee, current[0].fee, "in-block backrun fee unchanged");
+        assertEq(newNext.tempFeeE6, oldNext.tempFeeE6, "gap of 1 block keeps the same temp fee");
+        assertEq(newNext.fee, oldNext.fee, "N+1 fee unchanged");
+        assertEq(oldLater.tempFeeE6, oldNext.tempFeeE6, "current code charges the same temp fee 3 blocks later");
+        assertEq(oldLater.fee, oldNext.fee, "current code charges the same fee 3 blocks later");
         assertEq(uint256(newLater.fee) + oldLater.tempFeeE6, oldLater.fee, "N+3 fee falls by exactly the temp fee");
         console2.log("temp fee removed for the N+3 buy (pips)", oldLater.tempFeeE6);
     }
